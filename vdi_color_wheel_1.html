@@ -1,0 +1,726 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>VDI Color Visibility Zones</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Inter:wght@300;400;500&display=swap');
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0e0e0f;
+    --bg2: #161618;
+    --bg3: #1e1e21;
+    --border: rgba(255,255,255,0.07);
+    --border2: rgba(255,255,255,0.13);
+    --text: #e8e6e1;
+    --text2: #888580;
+    --text3: #555250;
+    --danger: #e05050;
+    --caution: #d4882a;
+    --acceptable: #3ca06a;
+    --comfortable: #3a8fcc;
+    --mono: 'JetBrains Mono', monospace;
+    --sans: 'Inter', sans-serif;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 2rem 1rem;
+  }
+
+  header {
+    text-align: center;
+    margin-bottom: 2.5rem;
+  }
+
+  header h1 {
+    font-size: 1.1rem;
+    font-weight: 500;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--text2);
+    margin-bottom: 0.4rem;
+  }
+
+  header p {
+    font-size: 0.8rem;
+    color: var(--text3);
+    letter-spacing: 0.06em;
+    font-family: var(--mono);
+  }
+
+  .main {
+    display: flex;
+    gap: 2rem;
+    align-items: flex-start;
+    flex-wrap: wrap;
+    justify-content: center;
+    width: 100%;
+    max-width: 900px;
+  }
+
+  .wheel-wrap {
+    position: relative;
+    flex-shrink: 0;
+  }
+
+  canvas {
+    display: block;
+    cursor: crosshair;
+    border-radius: 50%;
+  }
+
+  .ring-labels {
+    position: absolute;
+    top: 0; left: 0;
+    pointer-events: none;
+    width: 100%; height: 100%;
+  }
+
+  .panel {
+    flex: 1;
+    min-width: 240px;
+    max-width: 300px;
+    display: flex;
+    flex-direction: column;
+    gap: 1.2rem;
+  }
+
+  .swatch-row {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+
+  #swatch {
+    width: 56px;
+    height: 56px;
+    border-radius: 10px;
+    border: 1px solid var(--border2);
+    background: #222;
+    flex-shrink: 0;
+    transition: background 0.08s;
+  }
+
+  .swatch-info { flex: 1; }
+
+  #hex-val {
+    font-family: var(--mono);
+    font-size: 1.3rem;
+    font-weight: 700;
+    color: var(--text);
+    letter-spacing: 0.04em;
+  }
+
+  #hsl-val {
+    font-family: var(--mono);
+    font-size: 0.72rem;
+    color: var(--text3);
+    margin-top: 3px;
+  }
+
+  #zone-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 5px 12px;
+    border-radius: 20px;
+    font-size: 0.72rem;
+    font-weight: 500;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    font-family: var(--mono);
+    border: 1px solid transparent;
+    transition: background 0.1s, color 0.1s;
+  }
+
+  #zone-badge .dot {
+    width: 7px; height: 7px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+
+  #zone-desc {
+    font-size: 0.8rem;
+    color: var(--text2);
+    line-height: 1.65;
+    min-height: 52px;
+  }
+
+  .previews {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .previews label {
+    font-size: 0.68rem;
+    color: var(--text3);
+    font-family: var(--mono);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    margin-bottom: 2px;
+  }
+
+  .preview-pair {
+    display: flex;
+    gap: 6px;
+  }
+
+  .prev-box {
+    flex: 1;
+    height: 40px;
+    border-radius: 7px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: var(--mono);
+    font-size: 0.72rem;
+    font-weight: 500;
+    border: 1px solid var(--border);
+    transition: color 0.08s;
+  }
+
+  .divider {
+    height: 1px;
+    background: var(--border);
+  }
+
+  .legend { display: flex; flex-direction: column; gap: 7px; }
+
+  .legend-title {
+    font-size: 0.68rem;
+    color: var(--text3);
+    font-family: var(--mono);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    margin-bottom: 4px;
+  }
+
+  .leg-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+  }
+
+  .leg-dot {
+    width: 10px; height: 10px;
+    border-radius: 3px;
+    flex-shrink: 0;
+    margin-top: 3px;
+  }
+
+  .leg-text { font-size: 0.78rem; color: var(--text2); line-height: 1.4; }
+  .leg-text strong { color: var(--text); font-weight: 500; display: block; font-size: 0.78rem; }
+
+  .context-note {
+    margin-top: 2.5rem;
+    width: 100%;
+    max-width: 900px;
+    padding: 1rem 1.25rem;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: var(--bg2);
+    display: flex;
+    gap: 1.5rem;
+    flex-wrap: wrap;
+  }
+
+  .context-col { flex: 1; min-width: 180px; }
+
+  .context-col h3 {
+    font-size: 0.68rem;
+    color: var(--text3);
+    font-family: var(--mono);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    margin-bottom: 8px;
+  }
+
+  .context-col p {
+    font-size: 0.78rem;
+    color: var(--text2);
+    line-height: 1.6;
+  }
+
+  .tip {
+    margin-top: 1rem;
+    font-size: 0.72rem;
+    color: var(--text3);
+    font-family: var(--mono);
+    text-align: center;
+  }
+
+  .hex-input-wrap {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: var(--bg3);
+    border: 1px solid var(--border2);
+    border-radius: 8px;
+    padding: 6px 10px;
+    transition: border-color 0.15s;
+  }
+
+  .hex-input-wrap:focus-within {
+    border-color: rgba(255,255,255,0.28);
+  }
+
+  .hex-input-wrap.invalid {
+    border-color: rgba(200,64,64,0.55);
+  }
+
+  .hex-prefix {
+    font-family: var(--mono);
+    font-size: 0.9rem;
+    color: var(--text3);
+    user-select: none;
+  }
+
+  #hex-input {
+    background: transparent;
+    border: none;
+    outline: none;
+    font-family: var(--mono);
+    font-size: 0.9rem;
+    font-weight: 500;
+    color: var(--text);
+    width: 100%;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  #hex-input::placeholder {
+    color: var(--text3);
+    font-weight: 400;
+  }
+
+  #hex-input-swatch {
+    width: 20px;
+    height: 20px;
+    border-radius: 4px;
+    border: 1px solid var(--border2);
+    background: #222;
+    flex-shrink: 0;
+    transition: background 0.1s;
+  }
+
+  .input-hint {
+    font-size: 0.68rem;
+    color: var(--text3);
+    font-family: var(--mono);
+    min-height: 14px;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>VDI + Old Monitor — Color Visibility Zones</h1>
+  <p>dark backgrounds: #111111 (odd rows) · #262626 (even rows)</p>
+</header>
+
+<div class="main">
+  <div class="wheel-wrap">
+    <canvas id="wheel" width="460" height="460"></canvas>
+  </div>
+
+  <div class="panel">
+    <div class="swatch-row">
+      <div id="swatch"></div>
+      <div class="swatch-info">
+        <div id="hex-val">#——</div>
+        <div id="hsl-val">hover the wheel</div>
+      </div>
+    </div>
+
+    <div id="zone-badge">
+      <span class="dot"></span>
+      <span id="zone-label">—</span>
+    </div>
+
+    <div id="zone-desc">Move your cursor over any part of the color wheel to inspect its VDI visibility zone, HSL values, and a live preview on your dark table backgrounds.</div>
+
+    <div class="divider"></div>
+
+    <div class="previews">
+      <label>Enter hex code to inspect</label>
+      <div class="hex-input-wrap" id="hex-input-wrap">
+        <div id="hex-input-swatch"></div>
+        <span class="hex-prefix">#</span>
+        <input id="hex-input" type="text" maxlength="6" placeholder="e.g. FF6B6B" spellcheck="false" autocomplete="off" />
+      </div>
+      <div class="input-hint" id="input-hint"></div>
+      <label style="margin-top:6px;">Live preview on your backgrounds</label>
+      <div class="preview-pair">
+        <div class="prev-box" id="prev-111" style="background:#111111;">
+          <span id="prev-111-txt" style="color:#444">Aa #111</span>
+        </div>
+        <div class="prev-box" id="prev-262" style="background:#262626;">
+          <span id="prev-262-txt" style="color:#555">Aa #262</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="divider"></div>
+
+    <div class="legend">
+      <div class="legend-title">Zone guide</div>
+      <div class="leg-row">
+        <div class="leg-dot" style="background:var(--danger)"></div>
+        <div class="leg-text"><strong>Danger</strong>Dark + saturated — collapses under codec loss</div>
+      </div>
+      <div class="leg-row">
+        <div class="leg-dot" style="background:var(--caution)"></div>
+        <div class="leg-text"><strong>Caution</strong>Mid-lum or high chroma — test on real VDI</div>
+      </div>
+      <div class="leg-row">
+        <div class="leg-dot" style="background:var(--acceptable)"></div>
+        <div class="leg-text"><strong>Acceptable</strong>Luminance carries it — generally ok</div>
+      </div>
+      <div class="leg-row">
+        <div class="leg-dot" style="background:var(--comfortable)"></div>
+        <div class="leg-text"><strong>Comfortable</strong>High-lum tint — survives VDI reliably</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="context-note">
+  <div class="context-col">
+    <h3>Why red + blue are double-danger</h3>
+    <p>VDI codecs (H.264/265) use chroma subsampling that compresses red and blue channels more than green. Dark saturated reds and navies lose both luminance contrast AND hue definition simultaneously.</p>
+  </div>
+  <div class="context-col">
+    <h3>The one rule to remember</h3>
+    <p>Stay out of the bottom-left of any HSL picker — high saturation, low lightness. Any hue fails there. Move outward (higher lightness) and slightly desaturate to stay safe across both environments.</p>
+  </div>
+  <div class="context-col">
+    <h3>Orange + yellow advantage</h3>
+    <p>These hues sit at peak luminance naturally. Even their mid-ring values tend to be acceptable. They are your safest accent colors for a one-palette system serving both good monitors and VDI.</p>
+  </div>
+</div>
+
+<p class="tip">inner ring = dark saturated (danger) · rings expand outward toward high-luminance tints (comfortable)</p>
+
+<script>
+(function () {
+  const canvas = document.getElementById('wheel');
+  const ctx = canvas.getContext('2d');
+  const W = 460, H = 460, cx = 230, cy = 230;
+  const outerR = 210, innerR = 50;
+
+  function hslToRgb(h, s, l) {
+    s /= 100; l /= 100;
+    const a = s * Math.min(l, 1 - l);
+    const f = n => {
+      const k = (n + h / 30) % 12;
+      return l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1));
+    };
+    return [Math.round(f(0) * 255), Math.round(f(8) * 255), Math.round(f(4) * 255)];
+  }
+
+  function rgbToHex(r, g, b) {
+    return '#' + [r, g, b].map(v => v.toString(16).padStart(2, '0')).join('');
+  }
+
+  function getZone(h, s, l) {
+    const isDangerHue = (h >= 330 || h <= 42) || (h >= 205 && h <= 285);
+    const isCautionHue = (h > 42 && h <= 78) || (h > 285 && h < 330);
+    if (l < 20) return 'center';
+    if (l < 38) {
+      if (isDangerHue && s > 52) return 'danger';
+      if (s > 62) return 'danger';
+      return 'caution';
+    }
+    if (l < 53) {
+      if (isDangerHue && s > 68) return 'caution';
+      if (s > 78) return 'caution';
+      return 'acceptable';
+    }
+    if (l < 68) {
+      if (isDangerHue && s > 78) return 'caution';
+      return 'acceptable';
+    }
+    return 'comfortable';
+  }
+
+  const zoneMap = {
+    danger:      { color: '#c84040', bg: 'rgba(200,64,64,0.15)', border: 'rgba(200,64,64,0.4)', label: 'Danger zone', desc: 'Dark saturated — collapses on VDI. Codec chroma loss + gamma shift combine. Red/blue hues are doubly vulnerable here. Avoid entirely for text on dark backgrounds.' },
+    caution:     { color: '#c97e28', bg: 'rgba(201,126,40,0.15)', border: 'rgba(201,126,40,0.4)', label: 'Caution zone', desc: 'Moderate luminance or elevated chroma. May look fine on a good monitor but becomes unreliable after VDI compression. Always test on actual VDI hardware before committing.' },
+    acceptable:  { color: '#38996a', bg: 'rgba(56,153,106,0.15)', border: 'rgba(56,153,106,0.4)', label: 'Acceptable zone', desc: 'Luminance is strong enough to survive codec loss. Hue contrast carries through reasonably well. Safe for most use cases in a dual-environment palette.' },
+    comfortable: { color: '#3a8fcc', bg: 'rgba(58,143,204,0.15)', border: 'rgba(58,143,204,0.4)', label: 'Comfortable zone', desc: 'High-luminance tint. Survives VDI codec compression, gamma shift, and TN panel hue drift reliably. Ideal safe zone for a one-palette system.' },
+    center:      { color: '#666', bg: 'rgba(100,100,100,0.12)', border: 'rgba(100,100,100,0.3)', label: 'Achromatic / too dark', desc: 'Near-neutral or very low luminance. Not a meaningful choice for foreground text on dark backgrounds regardless of environment.' },
+  };
+
+  function drawWheel() {
+    const imageData = ctx.createImageData(W, H);
+    const data = imageData.data;
+
+    for (let y = 0; y < H; y++) {
+      for (let x = 0; x < W; x++) {
+        const dx = x - cx, dy = y - cy;
+        const dist = Math.sqrt(dx * dx + dy * dy);
+        if (dist < innerR - 1 || dist > outerR + 1) continue;
+
+        const angle = ((Math.atan2(dy, dx) * 180 / Math.PI) + 90 + 360) % 360;
+        const t = Math.max(0, Math.min(1, (dist - innerR) / (outerR - innerR)));
+        const hue = angle;
+        const sat = Math.round(92 - t * 48);
+        const lum = Math.round(20 + t * 70);
+
+        let [r, g, b] = hslToRgb(hue, sat, lum);
+        const zone = getZone(hue, sat, lum);
+
+        if (zone === 'danger') {
+          r = Math.min(255, Math.round(r * 0.52 + 175 * 0.48));
+          g = Math.round(g * 0.45);
+          b = Math.round(b * 0.45);
+        } else if (zone === 'caution') {
+          r = Math.min(255, Math.round(r * 0.58 + 195 * 0.42));
+          g = Math.min(255, Math.round(g * 0.58 + 110 * 0.42));
+          b = Math.round(b * 0.48);
+        }
+
+        const alpha = dist < innerR ? 0 : dist > outerR ? 0 : 255;
+        const idx = (y * W + x) * 4;
+        data[idx] = r; data[idx+1] = g; data[idx+2] = b; data[idx+3] = alpha;
+      }
+    }
+    ctx.putImageData(imageData, 0, 0);
+
+    // ring separators
+    ctx.save();
+    [0.27, 0.51, 0.73].forEach(t => {
+      const r = innerR + t * (outerR - innerR);
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.strokeStyle = 'rgba(255,255,255,0.12)';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+    });
+
+    // center ring
+    ctx.beginPath();
+    ctx.arc(cx, cy, innerR, 0, Math.PI * 2);
+    ctx.fillStyle = '#0e0e0f';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,0.1)';
+    ctx.lineWidth = 0.5;
+    ctx.stroke();
+
+    // center text
+    ctx.font = '500 11px JetBrains Mono, monospace';
+    ctx.fillStyle = 'rgba(255,255,255,0.2)';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('HSL', cx, cy);
+
+    // ring labels (inside, vertical south axis)
+    ctx.font = '400 9px JetBrains Mono, monospace';
+    ctx.fillStyle = 'rgba(255,255,255,0.18)';
+    const ringLabels = ['dark', 'mid', 'bright', 'tint'];
+    [0.14, 0.39, 0.62, 0.86].forEach((t, i) => {
+      const r2 = innerR + t * (outerR - innerR);
+      ctx.fillText(ringLabels[i], cx, cy + r2);
+    });
+
+    // hue labels
+    const hueNames = [[0,'Red'],[30,'Orange'],[60,'Yellow'],[120,'Green'],[180,'Cyan'],[210,'Blue'],[270,'Indigo'],[300,'Purple'],[330,'Magenta']];
+    ctx.font = '400 11px Inter, sans-serif';
+    ctx.fillStyle = 'rgba(180,175,168,0.75)';
+    hueNames.forEach(([ang, name]) => {
+      const rad = (ang - 90) * Math.PI / 180;
+      const r2 = outerR + 20;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(name, cx + r2 * Math.cos(rad), cy + r2 * Math.sin(rad));
+    });
+
+    ctx.restore();
+  }
+
+  function drawCrosshair(px, py) {
+    ctx.save();
+    ctx.strokeStyle = 'rgba(0,0,0,0.55)';
+    ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(px-10, py); ctx.lineTo(px+10, py); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(px, py-10); ctx.lineTo(px, py+10); ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,255,255,0.9)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(px-10, py); ctx.lineTo(px+10, py); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(px, py-10); ctx.lineTo(px, py+10); ctx.stroke();
+    ctx.beginPath(); ctx.arc(px, py, 5.5, 0, Math.PI*2);
+    ctx.strokeStyle = 'rgba(0,0,0,0.4)';
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,255,255,0.9)';
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  drawWheel();
+
+  function getXY(e) {
+    const rect = canvas.getBoundingClientRect();
+    const sx = canvas.width / rect.width;
+    const sy = canvas.height / rect.height;
+    const src = e.touches ? e.touches[0] : e;
+    return [(src.clientX - rect.left) * sx, (src.clientY - rect.top) * sy];
+  }
+
+  function update(x, y) {
+    const dx = x - cx, dy = y - cy;
+    const dist = Math.sqrt(dx*dx + dy*dy);
+    if (dist < innerR || dist > outerR) return;
+
+    const angle = ((Math.atan2(dy, dx) * 180 / Math.PI) + 90 + 360) % 360;
+    const t = (dist - innerR) / (outerR - innerR);
+    const hue = Math.round(angle);
+    const sat = Math.round(92 - t * 48);
+    const lum = Math.round(20 + t * 70);
+
+    const [r, g, b] = hslToRgb(hue, sat, lum);
+    const hex = rgbToHex(r, g, b);
+    const zone = getZone(hue, sat, lum);
+    const zd = zoneMap[zone];
+
+    document.getElementById('swatch').style.background = hex;
+    document.getElementById('hex-val').textContent = hex.toUpperCase();
+    document.getElementById('hsl-val').textContent = `H ${hue}°  S ${sat}%  L ${lum}%`;
+
+    const badge = document.getElementById('zone-badge');
+    badge.style.background = zd.bg;
+    badge.style.borderColor = zd.border;
+    badge.style.color = zd.color;
+    badge.querySelector('.dot').style.background = zd.color;
+    document.getElementById('zone-label').textContent = zd.label;
+    document.getElementById('zone-desc').textContent = zd.desc;
+
+    document.getElementById('prev-111-txt').textContent = hex.toUpperCase();
+    document.getElementById('prev-111-txt').style.color = hex;
+    document.getElementById('prev-262-txt').textContent = hex.toUpperCase();
+    document.getElementById('prev-262-txt').style.color = hex;
+
+    drawWheel();
+    drawCrosshair(x, y);
+  }
+
+  canvas.addEventListener('mousemove', e => { const [x,y] = getXY(e); update(x,y); });
+  canvas.addEventListener('mouseleave', () => { drawWheel(); });
+  canvas.addEventListener('touchmove', e => { e.preventDefault(); const [x,y] = getXY(e); update(x,y); }, { passive: false });
+  canvas.addEventListener('touchstart', e => { e.preventDefault(); const [x,y] = getXY(e); update(x,y); }, { passive: false });
+
+  function hexToRgb(hex) {
+    const clean = hex.replace('#', '');
+    if (clean.length === 3) {
+      return [
+        parseInt(clean[0]+clean[0], 16),
+        parseInt(clean[1]+clean[1], 16),
+        parseInt(clean[2]+clean[2], 16)
+      ];
+    }
+    if (clean.length === 6) {
+      return [
+        parseInt(clean.slice(0,2), 16),
+        parseInt(clean.slice(2,4), 16),
+        parseInt(clean.slice(4,6), 16)
+      ];
+    }
+    return null;
+  }
+
+  function rgbToHsl(r, g, b) {
+    r /= 255; g /= 255; b /= 255;
+    const max = Math.max(r,g,b), min = Math.min(r,g,b);
+    let h, s, l = (max+min)/2;
+    if (max === min) { h = s = 0; }
+    else {
+      const d = max - min;
+      s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+      switch(max) {
+        case r: h = ((g-b)/d + (g<b?6:0))/6; break;
+        case g: h = ((b-r)/d + 2)/6; break;
+        case b: h = ((r-g)/d + 4)/6; break;
+      }
+    }
+    return [Math.round(h*360), Math.round(s*100), Math.round(l*100)];
+  }
+
+  function updateFromHex(hex) {
+    const rgb = hexToRgb(hex);
+    if (!rgb) return false;
+    const [r, g, b] = rgb;
+    const fullHex = '#' + [r,g,b].map(v => v.toString(16).padStart(2,'0')).join('');
+    const [h, s, l] = rgbToHsl(r, g, b);
+    const zone = getZone(h, s, l);
+    const zd = zoneMap[zone];
+
+    document.getElementById('swatch').style.background = fullHex;
+    document.getElementById('hex-val').textContent = fullHex.toUpperCase();
+    document.getElementById('hsl-val').textContent = `H ${h}°  S ${s}%  L ${l}%`;
+
+    const badge = document.getElementById('zone-badge');
+    badge.style.background = zd.bg;
+    badge.style.borderColor = zd.border;
+    badge.style.color = zd.color;
+    badge.querySelector('.dot').style.background = zd.color;
+    document.getElementById('zone-label').textContent = zd.label;
+    document.getElementById('zone-desc').textContent = zd.desc;
+
+    document.getElementById('prev-111-txt').textContent = fullHex.toUpperCase();
+    document.getElementById('prev-111-txt').style.color = fullHex;
+    document.getElementById('prev-262-txt').textContent = fullHex.toUpperCase();
+    document.getElementById('prev-262-txt').style.color = fullHex;
+
+    document.getElementById('hex-input-swatch').style.background = fullHex;
+    document.getElementById('input-hint').textContent = `H ${h}°  S ${s}%  L ${l}%`;
+    document.getElementById('input-hint').style.color = 'var(--text3)';
+    document.getElementById('hex-input-wrap').classList.remove('invalid');
+
+    drawWheel();
+    return true;
+  }
+
+  const hexInputEl = document.getElementById('hex-input');
+  const wrapEl = document.getElementById('hex-input-wrap');
+  const hintEl = document.getElementById('input-hint');
+
+  hexInputEl.addEventListener('input', () => {
+    const val = hexInputEl.value.trim();
+    if (val === '') {
+      wrapEl.classList.remove('invalid');
+      hintEl.textContent = '';
+      document.getElementById('hex-input-swatch').style.background = '#222';
+      return;
+    }
+    const ok = updateFromHex(val);
+    if (!ok) {
+      wrapEl.classList.add('invalid');
+      hintEl.textContent = 'Enter 3 or 6 hex digits';
+      hintEl.style.color = '#c84040';
+      document.getElementById('hex-input-swatch').style.background = '#222';
+    }
+  });
+
+  hexInputEl.addEventListener('paste', e => {
+    setTimeout(() => {
+      let val = hexInputEl.value.trim().replace('#','');
+      hexInputEl.value = val.slice(0,6).toUpperCase();
+      hexInputEl.dispatchEvent(new Event('input'));
+    }, 0);
+  });
+})();
+</script>
+</body>
+</html>
